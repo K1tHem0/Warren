@@ -87,6 +87,9 @@ test('the server checks its input and survives a failure', async () => {
   const call = (body, env = {}, headers = {}) => worker.fetch(new Request('https://w.example/api/networks', { method: 'POST', body: JSON.stringify(body), headers }), env);
   const AI = { run: async () => ({ response: '{"networks":[{"name":"Lab","hosts":30}]}' }) };
   assert.deepEqual(await (await call({ text: 'a lab with 30 PCs' }, { AI })).json(), { networks: [{ name: 'Lab', hosts: 30, guess: false }] });
+  let asks = 0;
+  const shy = { run: async () => ({ response: { networks: asks++ ? [{ name: 'Lab', hosts: 30 }] : [] } }) };
+  assert.equal((await (await call({ text: 'a lab with 30 PCs' }, { AI: shy })).json()).networks.length, 1);
   assert.equal((await call({}, { AI })).status, 400);
   assert.equal((await call({ text: 'x' }, { AI: { run: async () => { throw new Error('down'); } } })).status, 502);
   assert.equal((await call({ text: 'x' }, { AI }, { origin: 'https://evil.example' })).status, 403);

@@ -18,13 +18,18 @@ export default {
     try { text = cleanText(JSON.parse((await request.text()).slice(0, 5000))); } catch { /* handled below */ }
     if (!text) return reply({ error: 'Nothing to read.' }, 400);
     try {
-      const result = await env.AI.run(MODEL, {
-        messages: [{ role: 'system', content: INSTRUCTIONS }, { role: 'user', content: text }],
-        response_format: { type: 'json_schema', json_schema: SCHEMA },
-        max_tokens: 500,
-        temperature: 0.1,
-      });
-      return reply({ networks: cleanNetworks(result.response, text) });
+      let networks = [];
+      // An empty list is sometimes a slip, so ask once more before believing it.
+      for (let attempt = 0; attempt < 2 && !networks.length; attempt++) {
+        const result = await env.AI.run(MODEL, {
+          messages: [{ role: 'system', content: INSTRUCTIONS }, { role: 'user', content: JSON.stringify({ description: text }) }],
+          response_format: { type: 'json_schema', json_schema: SCHEMA },
+          max_tokens: 700,
+          temperature: 0.1 + attempt * 0.4,
+        });
+        networks = cleanNetworks(result.response, text);
+      }
+      return reply({ networks });
     } catch (error) {
       console.error('Planning failed:', error?.message);
       return reply({ error: 'The AI isn’t available.' }, 502);
