@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<title>Warren</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Learn subnetting by digging. Split a network into rooms, send a rabbit to an address, and plan a real office.">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header><h1>Warren</h1><canvas id="burrow" aria-hidden="true"></canvas></header>
+
+<main>
+<section class="band top" aria-label="Start digging">
+  <p class="lead">Subnetting is cutting one network into smaller ones. Here each network is a room in the burrow. Split a room and it becomes two, half the size each.</p>
+  <form id="start"><label for="net">Your network</label><div class="row"><input id="net" maxlength="40" autocomplete="off" spellcheck="false" value="192.168.1.0/24"><button type="submit">Dig it</button></div><p id="net-problem" class="problem" role="alert"></p></form>
+  <form id="send"><label for="ip">Send a rabbit to an address</label><div class="row"><input id="ip" maxlength="20" autocomplete="off" spellcheck="false" placeholder="192.168.1.77"><button type="submit">Hop</button></div><p id="went" role="status"></p></form>
+</section>
+
+<section class="band picked" aria-label="The room you picked">
+  <div class="row spread"><h2 id="title"></h2><div class="row"><button type="button" id="split">Split in two</button><button type="button" id="join">Join with its twin</button></div></div>
+  <div id="bits" role="group" aria-label="The address in bits. Pick a bit to move the line between network and machine."></div>
+  <p class="small">The dark bits name the network. The light ones are left for the machines in it. Pick a bit to start again with the line there.</p>
+  <dl id="facts"></dl>
+</section>
+
+<section class="band">
+  <h2 id="count"></h2>
+  <div class="scroll" tabindex="0" role="region" aria-labelledby="count"><table><thead><tr><th>Network</th><th>For</th><th>First machine</th><th>Last machine</th><th>Broadcast</th><th>Machines</th></tr></thead><tbody id="rows"></tbody></table></div>
+</section>
+
+<section class="band plan">
+  <form id="describe">
+    <h2>Plan a real place</h2>
+    <label for="text">What does it need?</label>
+    <textarea id="text" rows="5" maxlength="600">A small school with 60 staff laptops, Wi-Fi for 100 guests, 25 desk phones, 8 servers and a link between two routers.</textarea>
+    <button type="submit" id="read">Turn it into a list with AI</button>
+    <p id="read-note" class="small"></p>
+  </form>
+  <form id="needs-form">
+    <h3>Networks to fit in</h3>
+    <ul id="needs"></ul>
+    <div class="row"><button type="button" class="plain" id="more">Add one</button><button type="submit">Dig the plan</button></div>
+    <p id="plan-problem" class="problem" role="alert"></p>
+    <p class="small">The AI only makes the list. Code works out the addresses, biggest network first, so they’re always right.</p>
+  </form>
+</section>
+
+<section class="band quiz">
+  <div class="row spread"><h2>Practice</h2><p id="score"></p></div>
+  <div id="kinds" class="row" role="group" aria-label="Kind of question"></div>
+  <form id="answer"><p id="ask"></p><label for="guess" class="hide">Your answer</label><div class="row"><input id="guess" maxlength="40" autocomplete="off" spellcheck="false"><button type="submit" id="check">Check</button><button type="button" class="plain" id="skip">Skip</button></div></form>
+  <div role="status"><p id="mark"></p><ol id="steps"></ol></div>
+</section>
+</main>
+
+<footer class="band"><p>This is IPv4 only. Your description goes to an AI model on Cloudflare to be read, and this site doesn’t store it.</p><p>Made by k1them0.</p></footer>
+
+<script type="module" src="app.js"></script>
+<script type="module" src="scene.js"></script>
+</body>
+</html>
