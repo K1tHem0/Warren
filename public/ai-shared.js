@@ -44,6 +44,9 @@ export function cleanNetworks(raw, text) {
   const data = typeof raw === 'string' ? JSON.parse(raw) : raw;
   if (!Array.isArray(data?.networks)) throw new Error('wrong shape');
   const said = numbersIn(text);
-  return data.networks.slice(0, LIMITS.networks).filter(n => typeof n?.name === 'string' && Number.isInteger(n.hosts) && n.hosts > 0 && n.hosts <= LIMITS.hosts)
+  // The AI sometimes writes its numbers as text, such as "60" or "1,200".
+  const number = v => (typeof v === 'string' && /^\s*\d[\d,]*\s*$/.test(v) ? Number(v.replace(/,/g, '')) : v);
+  return data.networks.slice(0, LIMITS.networks).map(n => ({ name: n?.name, hosts: number(n?.hosts) }))
+    .filter(n => typeof n.name === 'string' && Number.isInteger(n.hosts) && n.hosts > 0 && n.hosts <= LIMITS.hosts)
     .map(n => ({ name: n.name.replace(/\s+/g, ' ').trim().slice(0, 30) || 'Network', hosts: n.hosts, guess: !said.has(n.hosts) }));
 }
