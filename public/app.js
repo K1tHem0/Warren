@@ -1,6 +1,6 @@
 // Connects the page to the maths, the burrow and the AI.
 import { QUESTIONS, block, describe, halves, holds, isRight, netText, parseIP, parseNet, plan, sizeOf, toText } from './subnet.js';
-import { LIMITS, cleanNetworks } from './ai-shared.js';
+import { LIMITS, cleanNetworks, readWithoutAI } from './ai-shared.js';
 
 const $ = id => document.getElementById(id), MAX_ROOMS = 32;
 const count = n => n.toLocaleString('en-US');
@@ -113,13 +113,19 @@ $('describe').onsubmit = async e => {
   const text = $('text').value.trim(), note = $('read-note');
   if (!text) { note.textContent = 'Describe the place first.'; return; }
   $('read').disabled = true; $('read').textContent = 'Reading…'; note.textContent = '';
+  let list = [], problem = '';
   try {
     const response = await fetch('/api/networks', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) });
     if (!response.ok) throw new Error(response.status);
-    const list = cleanNetworks(await response.json(), text);
-    if (!list.length) note.textContent = 'I couldn’t find any networks in that. Say who and what needs to connect, and how many.';
-    else { needs = list; drawNeeds(); note.textContent = `Found ${list.length}. Check the list, then dig it.`; }
-  } catch (error) { note.textContent = error.message === '429' ? 'That’s a lot of plans. Wait a minute and try again.' : 'The AI isn’t available right now. You can still type the list yourself.'; }
+    const data = await response.json();
+    list = cleanNetworks(data, text);
+    if (!list.length) problem = data.answer ? `The AI’s answer couldn’t be read. It said: “${data.answer}”` : 'The AI gave an empty answer.';
+  } catch (error) { problem = error.message === '429' ? 'That’s a lot of plans in a minute, so the AI is resting.' : 'The AI isn’t available right now.'; }
+  const backup = list.length ? [] : readWithoutAI(text);
+  if (list.length || backup.length) { needs = list.length ? list : backup; drawNeeds(); }
+  note.textContent = list.length ? `Found ${list.length}. Check the list, then dig it.`
+    : backup.length ? `${problem} This list comes from the numbers in your text instead, so check it.`
+      : `${problem} Type the list yourself, or describe it with numbers, such as “20 laptops and 5 printers”.`;
   $('read').disabled = false; $('read').textContent = 'Turn it into a list with AI';
 };
 

@@ -1,6 +1,6 @@
 // Runs on Cloudflare. The files in /public are served automatically, so this
 // only has to handle POST /api/networks.
-import { INSTRUCTIONS, SCHEMA, cleanNetworks, cleanText } from '../public/ai-shared.js';
+import { INSTRUCTIONS, cleanText, readLines } from '../public/ai-shared.js';
 
 const MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const reply = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
@@ -18,18 +18,19 @@ export default {
     try { text = cleanText(JSON.parse((await request.text()).slice(0, 5000))); } catch { /* handled below */ }
     if (!text) return reply({ error: 'Nothing to read.' }, 400);
     try {
-      let networks = [];
-      // An empty list is sometimes a slip, so ask once more before believing it.
+      let networks = [], answer = '';
       for (let attempt = 0; attempt < 2 && !networks.length; attempt++) {
         const result = await env.AI.run(MODEL, {
-          messages: [{ role: 'system', content: INSTRUCTIONS }, { role: 'user', content: JSON.stringify({ description: text }) }],
-          response_format: { type: 'json_schema', json_schema: SCHEMA },
-          max_tokens: 700,
+          messages: [{ role: 'system', content: INSTRUCTIONS }, { role: 'user', content: text }],
+          max_tokens: 400,
           temperature: 0.1 + attempt * 0.4,
         });
-        networks = cleanNetworks(result.response, text);
+        const said = result?.response ?? result?.choices?.[0]?.message?.content ?? result;
+        answer = typeof said === 'string' ? said : JSON.stringify(said);
+        networks = readLines(answer, text);
       }
-      return reply({ networks });
+      // If nothing could be read, send the start of the answer so the page can show it.
+      return reply(networks.length ? { networks } : { networks, answer: String(answer).slice(0, 200) });
     } catch (error) {
       console.error('Planning failed:', error?.message);
       return reply({ error: 'The AI isn’t available.' }, 502);

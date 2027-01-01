@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cleanNetworks, cleanText, numbersIn } from '../public/ai-shared.js';
+import { cleanNetworks, cleanText, numbersIn, readLines, readWithoutAI } from '../public/ai-shared.js';
 import { QUESTIONS, block, describe, halves, holds, isRight, kindOf, maskOf, netText, parseIP, parseNet, plan, prefixFor, sizeOf, toText } from '../public/subnet.js';
 import worker from '../src/worker.js';
 
@@ -75,23 +75,39 @@ test('practice answers are right, checked a second way', () => {
   assert.ok(isRight(' 10.0.0.0/24 ', '10.0.0.0') && isRight('26', '/26') && isRight('1,022', '1022') && isRight('Y', 'yes'));
   assert.ok(!isRight('', 'yes') && !isRight('/25', '/26'));
 });
+const school = 'A small school with 60 staff laptops, Wi-Fi for 100 guests, 25 desk phones, 8 servers and a link between two routers.';
+const pairs = list => list.map(n => `${n.name}=${n.hosts}`).join(', ');
+
 test('guessed numbers are marked', () => {
   const text = 'An office with 1,200 staff, twenty phones and some guests';
   assert.deepEqual([...numbersIn(text)], [1200, 20]);
-  const nets = cleanNetworks({ networks: [{ name: ' Staff ', hosts: 1200 }, { name: 'Phones', hosts: 20 }, { name: 'Guests', hosts: 50 }, { name: 'Bad', hosts: -1 }, { name: 5, hosts: 5 }] }, text);
-  assert.deepEqual(nets.map(n => [n.name, n.guess]), [['Staff', false], ['Phones', false], ['Guests', true]]);
-  assert.throws(() => cleanNetworks({}, ''));
+  assert.deepEqual(readLines('Staff | 1,200\nPhones | 20\nGuests | 50', text).map(n => n.guess), [false, false, true]);
   assert.equal(cleanText({ text: '  ' }), null);
+});
+test('the AI’s lines are read, however it dresses them up', () => {
+  assert.equal(pairs(readLines('Here you go:\n\n- **Staff** | 60\n2. Guest Wi-Fi | about 100 devices\nname | number of devices\nBad | none\nHuge | 999999\n\nHope that helps!', school)), 'Staff=60, Guest Wi-Fi=100');
+  for (const odd of ['', null, undefined, '{"networks":[]}', '| 5', 'Staff: 60']) assert.deepEqual(readLines(odd, school), []);
+  assert.equal(readLines('x | 5\n'.repeat(50), '').length, 16);
+});
+test('there is a backup that needs no AI', () => {
+  assert.equal(pairs(readWithoutAI(school)), 'Staff laptops=60, Guests=100, Desk phones=25, Servers=8, Router link=2');
+  assert.equal(pairs(readWithoutAI('A gym with fifteen staff, each with a phone, 6 security cameras and 1,200 members')), 'Staff=15, Security cameras=6, Members=1200');
+  assert.deepEqual(readWithoutAI('hello there'), []);
+});
+test('the page checks what the server sends', () => {
+  assert.equal(pairs(cleanNetworks({ networks: [{ name: ' Lab ', hosts: 5 }, { name: 'Bad', hosts: -1 }, { name: 5, hosts: 5 }, { name: 'Text', hosts: '5' }] }, '')), 'Lab=5');
+  assert.throws(() => cleanNetworks({}, ''));
 });
 test('the server checks its input and survives a failure', async () => {
   const call = (body, env = {}, headers = {}) => worker.fetch(new Request('https://w.example/api/networks', { method: 'POST', body: JSON.stringify(body), headers }), env);
-  const AI = { run: async () => ({ response: '{"networks":[{"name":"Lab","hosts":30}]}' }) };
-  assert.deepEqual(await (await call({ text: 'a lab with 30 PCs' }, { AI })).json(), { networks: [{ name: 'Lab', hosts: 30, guess: false }] });
-  let asks = 0;
-  const shy = { run: async () => ({ response: { networks: asks++ ? [{ name: 'Lab', hosts: 30 }] : [] } }) };
-  assert.equal((await (await call({ text: 'a lab with 30 PCs' }, { AI: shy })).json()).networks.length, 1);
-  assert.equal((await call({}, { AI })).status, 400);
+  const says = (...answers) => ({ run: async () => ({ response: answers.length > 1 ? answers.shift() : answers[0] }) });
+  const ask = async AI => (await call({ text: 'a lab with 30 PCs' }, { AI })).json();
+  assert.deepEqual(await ask(says('Lab | 30')), { networks: [{ name: 'Lab', hosts: 30, guess: false }] });
+  assert.equal((await ask(says('Sure!', 'Lab | 30'))).networks.length, 1);
+  assert.deepEqual(await ask(says('No idea.')), { networks: [], answer: 'No idea.' });
+  assert.deepEqual(await ask(says({ networks: [] })), { networks: [], answer: '{"networks":[]}' });
+  assert.equal((await call({}, { AI: says('') })).status, 400);
   assert.equal((await call({ text: 'x' }, { AI: { run: async () => { throw new Error('down'); } } })).status, 502);
-  assert.equal((await call({ text: 'x' }, { AI }, { origin: 'https://evil.example' })).status, 403);
-  assert.equal((await call({ text: 'x' }, { AI, LIMITER: { limit: async () => ({ success: false }) } })).status, 429);
+  assert.equal((await call({ text: 'x' }, { AI: says('') }, { origin: 'https://evil.example' })).status, 403);
+  assert.equal((await call({ text: 'x' }, { AI: says(''), LIMITER: { limit: async () => ({ success: false }) } })).status, 429);
 });

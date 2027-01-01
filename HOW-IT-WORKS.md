@@ -42,5 +42,8 @@ JavaScript treats 32-bit results as numbers that can be negative, so 192.168.0.0
 **Why not let the AI do the whole plan?**
 It can read a messy description, which is hard to write code for. It's unreliable at binary, which is easy to write code for. So each does the part it's good at.
 
+**What happens if the AI gets it wrong?**
+The page shows what the AI said, and a simple backup takes each number and the words after it. I added it after the AI kept giving answers that the code couldn't read.
+
 **What would you add next?**
 IPv6, and exporting a plan as router commands.
